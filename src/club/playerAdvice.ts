@@ -67,7 +67,7 @@ const LIKELY_REAL_Z = 2.5;
 const MIGHT_BE_REAL_Z = 1.5;
 
 /** Standard normal cumulative distribution (Abramowitz and Stegun 7.1.26, error under 1.5e-7). */
-function normalCdf(z: number): number {
+export function normalCdf(z: number): number {
   const x = Math.abs(z) / Math.SQRT2;
   const k = 1 / (1 + 0.3275911 * x);
   const erf = 1 - k * (0.254829592 + k * (-0.284496736 + k * (1.421413741 + k * (-1.453152027 + k * 1.061405429)))) * Math.exp(-x * x);

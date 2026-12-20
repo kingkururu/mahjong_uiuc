@@ -1,6 +1,6 @@
 /** The "Club" tab: statistics from the UIUC Riichi club's ranked games. */
 import { dateLocale, t } from "../i18n";
-import { card, create, formatDate, statTile, table, tiles } from "../ui";
+import { buildSegmented, card, create, formatDate, statTile, table, tiles } from "../ui";
 import {
   applyAccountLinks,
   linkAccounts,
@@ -61,6 +61,19 @@ import {
   type RecordMeasure,
 } from "./records";
 import { statGuideCard } from "./statGuide";
+import {
+  changeLuck,
+  defaultPeriodSize,
+  firstAndRecent,
+  gamesInMonth,
+  LOWER_IS_BETTER_STATS,
+  MIN_PERIOD_GAMES,
+  monthsPlayed,
+  statChanges,
+  summarizePeriod,
+  type PeriodSummary,
+  type StatChange,
+} from "./selfComparison";
 
 type ClubView = "overview" | "leaderboards" | "players" | "distributions" | "compare" | "records" | "highlights" | "rules";
 
@@ -692,6 +705,7 @@ export function initClubTab(container: HTMLElement): ClubSearchHooks {
       summaryCard(stats),
       consistencyCard(semesterData, player),
       placementPieCard(stats),
+      thenVsNowCard(stats),
       card(
         t("Form over time"),
         create(
@@ -1307,15 +1321,228 @@ export function initClubTab(container: HTMLElement): ClubSearchHooks {
     );
   }
 
-  function monthByMonthCard(stats: PlayerStats): HTMLElement {
-    const monthName = (month: string) => {
-      const [year, monthNumber] = month.split("-").map(Number);
-      return new Date(Date.UTC(year, monthNumber - 1, 1)).toLocaleDateString(dateLocale(), {
-        month: "long",
-        year: year === new Date().getFullYear() ? undefined : "numeric",
-        timeZone: "UTC",
+  function monthName(month: string): string {
+    const [year, monthNumber] = month.split("-").map(Number);
+    return new Date(Date.UTC(year, monthNumber - 1, 1)).toLocaleDateString(dateLocale(), {
+      month: "long",
+      year: year === new Date().getFullYear() ? undefined : "numeric",
+      timeZone: "UTC",
+    });
+  }
+
+  /** The player against themselves: first games vs recent games, or one month vs another. */
+  function thenVsNowCard(stats: PlayerStats): HTMLElement {
+    const played = stats.timeline;
+    const title = t("Then vs now");
+    if (played.length < MIN_PERIOD_GAMES * 2) {
+      return card(title, create("p", "hint", t("Needs at least {count} games to compare.", { count: MIN_PERIOD_GAMES * 2 })));
+    }
+    const months = monthsPlayed(played);
+    let mode: "games" | "months" = "games";
+    const sizes = [5, 10, 20].filter((size) => size * 2 <= played.length);
+    let size = defaultPeriodSize(played.length);
+    let thenMonth = months[0];
+    let nowMonth = months.at(-1)!;
+
+    const controls = create("div", "then-now-controls");
+    const body = create("div", "then-now-body");
+    const result = card(title, create("p", "hint", t("This player compared with themselves: their first games against their most recent, or one month against another.")), controls, body);
+
+    function monthSelect(label: string, get: () => string, set: (month: string) => void): HTMLElement {
+      const wrapper = create("label", "then-now-month");
+      const select = create("select");
+      for (const month of months) {
+        const option = create("option", "", monthName(month));
+        option.value = month;
+        select.append(option);
+      }
+      select.value = get();
+      select.addEventListener("change", () => {
+        set(select.value);
+        draw();
       });
+      wrapper.append(create("span", "choice-label", label), select);
+      return wrapper;
+    }
+
+    function drawControls(): void {
+      controls.replaceChildren();
+      if (months.length >= 2) {
+        buildSegmented(
+          controls,
+          t("Compare"),
+          [
+            { value: "games", label: t("First vs recent games") },
+            { value: "months", label: t("Two months") },
+          ],
+          () => mode,
+          (value) => (mode = value),
+          () => draw(),
+          true,
+        )();
+      }
+      if (mode === "games") {
+        const options = [...new Set([...sizes, Math.floor(played.length / 2)])].sort((first, second) => first - second);
+        if (options.length > 1) {
+          buildSegmented(
+            controls,
+            t("Games each side"),
+            options.map((value) => ({ value: String(value), label: value === Math.floor(played.length / 2) && !sizes.includes(value) ? t("Half ({count})", { count: value }) : String(value) })),
+            () => String(size),
+            (value) => (size = Number(value)),
+            () => draw(),
+            true,
+          )();
+        }
+      } else {
+        const row = create("div", "then-now-months");
+        row.append(
+          monthSelect(t("Then"), () => thenMonth, (month) => (thenMonth = month)),
+          monthSelect(t("Now"), () => nowMonth, (month) => (nowMonth = month)),
+        );
+        controls.append(row);
+      }
+    }
+
+    /** "○ Then: first 10 games · Aug 26 – Aug 29": which games each side is, in plain words. */
+    function periodKey(side: "then" | "now", summary: PeriodSummary): HTMLElement {
+      const key = create("div", `then-now-key then-now-key-${side}`);
+      const name =
+        mode === "games"
+          ? side === "then"
+            ? t("Then: first {count} games", { count: summary.games })
+            : t("Now: last {count} games", { count: summary.games })
+          : side === "then"
+            ? t("Then: {month} ({count} games)", { month: monthName(thenMonth), count: summary.games })
+            : t("Now: {month} ({count} games)", { month: monthName(nowMonth), count: summary.games });
+      const dates = summary.lastDate === summary.firstDate ? formatDate(summary.firstDate) : `${formatDate(summary.firstDate)} – ${formatDate(summary.lastDate)}`;
+      key.append(create("span", `then-now-dot then-now-dot-${side}`), create("strong", "", name), create("span", "then-now-key-dates", dates));
+      return key;
+    }
+
+    /**
+     * Where a stat's value sits on its track, from 0 (left, worse) to 1 (right, better): lower-is-better
+     * stats are flipped, so moving right always means improving.
+     */
+    function trackPosition(change: StatChange, value: number): number {
+      const fixed: Partial<Record<StatChange["id"], [number, number]>> = {
+        averagePlacement: [1, 4],
+        firstRate: [0, 1],
+        lastRate: [0, 1],
+        topTwoRate: [0, 1],
+        placementSpread: [0, 1.6],
+      };
+      let [low, high] = fixed[change.id] ?? [Math.min(change.then, change.now), Math.max(change.then, change.now)];
+      if (!fixed[change.id]) {
+        const room = Math.max((high - low) * 0.6, change.id === "averageScore" ? 3000 : change.id === "pointsPerGame" ? 5 : 15);
+        low -= room;
+        high += room;
+      }
+      const share = Math.min(1, Math.max(0, (value - low) / (high - low)));
+      return LOWER_IS_BETTER_STATS.has(change.id) ? 1 - share : share;
+    }
+
+    /** One stat: its name and a word for the change, then a track where right is better, with then (hollow) and now (filled). */
+    function changeRow(change: StatChange): HTMLElement {
+      const row = create("div", `then-now-row then-now-${change.direction}`);
+      const head = create("div", "then-now-row-head");
+      head.append(
+        create("span", "then-now-label", statLabels[change.id]),
+        create("span", `then-now-chip then-now-${change.direction}`, change.direction === "better" ? t("Better") : change.direction === "worse" ? t("Worse") : t("Same")),
+      );
+      const track = create("div", "then-now-track");
+      track.setAttribute("role", "img");
+      track.setAttribute("aria-label", t("{stat}: {then} then, {now} now", { stat: statLabels[change.id], then: format(change.id, change.then), now: format(change.id, change.now) }));
+      const thenAt = trackPosition(change, change.then) * 100;
+      const nowAt = trackPosition(change, change.now) * 100;
+      const span = create("span", "then-now-span");
+      span.style.left = `${Math.min(thenAt, nowAt)}%`;
+      span.style.width = `${Math.abs(nowAt - thenAt)}%`;
+      if (nowAt < thenAt) span.classList.add("then-now-span-left");
+      const dot = (side: "then" | "now", at: number, value: number) => {
+        const element = create("span", `then-now-dot then-now-dot-${side}`);
+        element.style.left = `${at}%`;
+        // Keep the number inside the card when the dot sits near an edge.
+        const label = create("span", "then-now-value", format(change.id, value));
+        if (at < 12) label.classList.add("then-now-value-start");
+        if (at > 88) label.classList.add("then-now-value-end");
+        element.append(label);
+        return element;
+      };
+      track.append(span, dot("then", thenAt, change.then), dot("now", nowAt, change.now));
+      row.append(head, track);
+      return row;
+    }
+
+    const statLabels: Record<StatChange["id"], string> = {
+      averagePlacement: t("Avg place"),
+      firstRate: t("1st place"),
+      lastRate: t("4th place"),
+      topTwoRate: t("Top 2"),
+      averageScore: t("Avg score"),
+      pointsPerGame: t("Pts/game"),
+      placementSpread: t("Steadiness (place spread)"),
+      ratingAtEnd: t("Rating"),
     };
+    const format = (id: StatChange["id"], value: number) =>
+      id === "averagePlacement" || id === "placementSpread"
+        ? placeText(value)
+        : id === "firstRate" || id === "lastRate" || id === "topTwoRate"
+          ? percent(value)
+          : id === "pointsPerGame"
+            ? signed(value)
+            : thousands(value);
+
+    function draw(): void {
+      drawControls();
+      body.replaceChildren();
+      const { then, now } =
+        mode === "games" ? firstAndRecent(played, size) : { then: gamesInMonth(played, thenMonth), now: gamesInMonth(played, nowMonth) };
+      if (then.length === 0 || now.length === 0) {
+        body.append(create("p", "hint", t("No games in one of these months.")));
+        return;
+      }
+      if (mode === "months" && thenMonth === nowMonth) {
+        body.append(create("p", "hint", t("Pick two different months.")));
+        return;
+      }
+      const thenSummary = summarizePeriod(then, stats.ratingHistory);
+      const nowSummary = summarizePeriod(now, stats.ratingHistory);
+      const changes = statChanges(thenSummary, nowSummary);
+      const placement = changes.find((change) => change.id === "averagePlacement")!;
+      const luck = changeLuck(then, now, stats.placementSpread);
+      const better = changes.filter((change) => change.direction === "better").length;
+      const worse = changes.filter((change) => change.direction === "worse").length;
+
+      const verdict = create("div", `then-now-verdict then-now-${placement.direction}`);
+      verdict.append(
+        create(
+          "strong",
+          "",
+          placement.direction === "better"
+            ? t("Placing better now: {then} → {now}", { then: placeText(placement.then), now: placeText(placement.now) })
+            : placement.direction === "worse"
+              ? t("Placing worse now: {then} → {now}", { then: placeText(placement.then), now: placeText(placement.now) })
+              : t("About the same: {then} → {now}", { then: placeText(placement.then), now: placeText(placement.now) }),
+        ),
+        create("span", "then-now-tally", t("{better} stats better, {worse} worse", { better, worse })),
+      );
+      if (placement.direction !== "same") verdict.append(create("span", `then-now-luck luck-${luck.verdict}`, luck.text));
+
+      const keys = create("div", "then-now-keys");
+      keys.append(periodKey("then", thenSummary), periodKey("now", nowSummary));
+      const rows = create("div", "then-now-rows");
+      rows.append(...changes.map(changeRow));
+      const ends = create("div", "then-now-ends");
+      ends.append(create("span", "", t("← worse")), create("span", "", t("better →")));
+      body.append(verdict, keys, ends, rows);
+    }
+
+    draw();
+    return result;
+  }
+
+  function monthByMonthCard(stats: PlayerStats): HTMLElement {
     return card(
       t("Month by month"),
       table(
