@@ -1,0 +1,29 @@
+{
+  "name": "riichi-companion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:phone": "vite --host --port 5174",
+    "phone": "vite build --mode phone --outDir dist-phone && vite preview --mode phone --outDir dist-phone --host --port 5174",
+    "build": "tsc && tsc -p scripts && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "import-club": "tsx scripts/importClub.ts",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.130",
+    "jsdom": "^25.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "html2canvas-pro": "^1.6.7",
+    "jspdf": "^2.5.2",
+    "pinyin-pro": "^3.29.5"
+  }
+}

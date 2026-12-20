@@ -1,0 +1,22 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+node_modules/
+dist/
+.env
+xcuserdata/
+DerivedData/
+__pycache__/
+.venv/
+
+# Club data downloaded by `npm run import-club`. It's published only as part of the built site
+# (`npm run deploy`), never in this source repository.
+club-data/
+dist-phone/
+dist-pages/

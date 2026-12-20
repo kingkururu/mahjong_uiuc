@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Stats for the UIUC Riichi club's ranked games, plus a riichi mahjong score calculator." />
+    <title>UIUC Riichi Companion</title>
+    <script>
+      // Set the color theme before the page draws, so it doesn't flash the wrong colors.
+      // src/theme.ts handles changes after that.
+      (function () {
+        var choice = "auto";
+        try {
+          choice = localStorage.getItem("riichi-companion-theme") || "auto";
+        } catch (error) {}
+        var dark = choice === "dark" || (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="header-inner">
+        <div class="header-title">
+          <span class="header-tile" aria-hidden="true">中</span>
+          <div>
+            <h1 data-i18n="UIUC Riichi Companion">UIUC Riichi Companion</h1>
+            <p class="header-tagline" data-i18n="Club stats, a live score tracker, and your game log">Club stats, a live score tracker, and your game log</p>
+          </div>
+          <div class="header-pickers">
+            <button type="button" id="search-button" class="search-button" aria-controls="site-search" aria-label="Search the site" data-i18n-label="Search the site">
+              <span aria-hidden="true">🔍</span> <span data-i18n="Search">Search</span>
+            </button>
+            <label class="theme-picker">
+              <span class="visually-hidden" data-i18n="Language">Language</span>
+              <select id="language-select"></select>
+            </label>
+            <label class="theme-picker">
+              <span class="visually-hidden" data-i18n="Color theme">Color theme</span>
+              <select id="theme-select">
+                <option value="auto" data-i18n="Auto">Auto</option>
+                <option value="light" data-i18n="Light">Light</option>
+                <option value="dark" data-i18n="Dark">Dark</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="site-search" class="site-search" hidden></div>
+        <nav class="tabs" role="tablist" aria-label="Sections" data-i18n-label="Sections">
+          <button type="button" role="tab" data-tab="club" aria-controls="club-panel" data-i18n="Club stats">Club stats</button>
+          <button type="button" role="tab" data-tab="games" aria-controls="games-panel" data-i18n="My games">My games</button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div id="club-panel" role="tabpanel" aria-label="Club stats" data-i18n-label="Club stats"></div>
+
+      <div id="games-panel" role="tabpanel" aria-label="My games" data-i18n-label="My games" hidden>
+        <nav class="target-buttons tool-nav" aria-label="My games" data-i18n-label="My games">
+          <button type="button" class="target-button" data-games-view="live" aria-controls="live-panel" data-i18n="Live game">Live game</button>
+          <button type="button" class="target-button" data-games-view="log" aria-controls="log-panel" data-i18n="Logged games">Logged games</button>
+          <button type="button" class="target-button" data-games-view="calculator" aria-controls="calculator-panel" data-i18n="Score calculator">Score calculator</button>
+          <button type="button" class="target-button" data-games-view="waits" aria-controls="waits-panel" data-i18n="Winning tiles">Winning tiles</button>
+          <button type="button" class="target-button" data-games-view="fuquiz" aria-controls="fuquiz-panel" data-i18n="Fu quiz">Fu quiz</button>
+          <button type="button" class="target-button" data-games-view="efficiency" aria-controls="efficiency-panel" data-i18n="Tile efficiency">Tile efficiency</button>
+          <button type="button" class="target-button" data-games-view="defense" aria-controls="defense-panel" data-i18n="Defense">Defense</button>
+        </nav>
+
+        <div id="live-panel"></div>
+
+        <div id="log-panel" hidden></div>
+
+        <div id="calculator-panel" hidden>
+          <nav class="target-buttons tool-nav" aria-label="Calculator tools" data-i18n-label="Calculator tools">
+            <button type="button" class="target-button" data-tool="tiles" aria-controls="tiles-panel" data-i18n="From tiles">From tiles</button>
+            <button type="button" class="target-button" data-tool="manual" aria-controls="manual-panel" data-i18n="From yaku">From yaku</button>
+            <button type="button" class="target-button" data-tool="chart" aria-controls="chart-panel" data-i18n="Score chart">Score chart</button>
+            <button type="button" class="target-button" data-tool="yaku" aria-controls="yaku-panel" data-i18n="Yaku list">Yaku list</button>
+          </nav>
+
+          <div id="tiles-panel">
+            <p class="subtitle" data-i18n="Build your hand from tiles. The yaku and fu are worked out for you.">Build your hand from tiles. The yaku and fu are worked out for you.</p>
+          </div>
+
+          <div id="manual-panel" hidden>
+            <p class="subtitle" data-i18n="Already know the yaku? Check them and pick the fu.">Already know the yaku? Check them and pick the fu.</p>
+
+            <section class="card" aria-labelledby="win-heading">
+              <h2 id="win-heading" data-i18n="1. The win">1. The win</h2>
+              <div class="choice-row">
+                <span class="choice-label" data-i18n="Winner">Winner</span>
+                <div class="segmented" role="radiogroup" aria-label="Winner" data-i18n-label="Winner">
+                  <label><input type="radio" name="seat" value="non-dealer" checked /> <span data-i18n="Non-dealer">Non-dealer</span></label>
+                  <label><input type="radio" name="seat" value="dealer" /> <span data-i18n="Dealer">Dealer</span></label>
+                </div>
+              </div>
+              <div class="choice-row">
+                <span class="choice-label" data-i18n="Won by">Won by</span>
+                <div class="segmented" role="radiogroup" aria-label="Won by" data-i18n-label="Won by">
+                  <label><input type="radio" name="win-type" value="ron" checked /> <span data-i18n="Ron (discard)">Ron (discard)</span></label>
+                  <label><input type="radio" name="win-type" value="tsumo" /> <span data-i18n="Tsumo (self-draw)">Tsumo (self-draw)</span></label>
+                </div>
+              </div>
+              <div class="choice-row">
+                <span class="choice-label" data-i18n="Hand">Hand</span>
+                <div class="segmented" role="radiogroup" aria-label="Hand" data-i18n-label="Hand">
+                  <label><input type="radio" name="hand" value="closed" checked /> <span data-i18n="Closed">Closed</span></label>
+                  <label><input type="radio" name="hand" value="open" /> <span data-i18n="Open (called chi/pon/kan)">Open (called chi/pon/kan)</span></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="yaku-heading">
+              <h2 id="yaku-heading" data-i18n="2. Yaku">2. Yaku</h2>
+              <p class="hint" data-i18n="Tap every yaku in the hand (ⓘ explains one). Greyed-out ones aren't possible with the choices above.">Tap every yaku in the hand (ⓘ explains one). Greyed-out ones aren't possible with the choices above.</p>
+              <div id="yaku-groups"></div>
+            </section>
+
+            <section class="card" aria-labelledby="dora-heading">
+              <h2 id="dora-heading" data-i18n="3. Dora">3. Dora</h2>
+              <p class="hint" data-i18n="Each dora adds 1 han, but dora alone aren't a yaku.">Each dora adds 1 han, but dora alone aren't a yaku.</p>
+              <div id="dora-counters" class="counters"></div>
+            </section>
+
+            <section class="card" aria-labelledby="fu-heading">
+              <h2 id="fu-heading" data-i18n="4. Fu">4. Fu</h2>
+              <div id="fu-buttons" class="fu-options" role="group" aria-label="Fu" data-i18n-label="Fu"></div>
+              <p id="fu-hint" class="hint"></p>
+            </section>
+
+            <section class="card" aria-labelledby="table-heading">
+              <h2 id="table-heading" data-i18n="5. On the table">5. On the table</h2>
+              <div id="table-counters" class="counters"></div>
+            </section>
+
+            <section class="card" aria-labelledby="breakdown-heading">
+              <h2 id="breakdown-heading" data-i18n="How it's scored">How it's scored</h2>
+              <div id="manual-breakdown"></div>
+              <button id="manual-reset" type="button" class="reset" data-i18n="Start a new hand">Start a new hand</button>
+            </section>
+
+            <aside id="manual-result-bar" class="result-bar" aria-live="polite"></aside>
+          </div>
+
+          <div id="chart-panel" hidden></div>
+          <div id="yaku-panel" hidden></div>
+        </div>
+
+        <div id="waits-panel" hidden></div>
+
+        <div id="fuquiz-panel" hidden></div>
+
+        <div id="efficiency-panel" hidden></div>
+
+        <div id="defense-panel" hidden></div>
+
+      </div>
+    </main>
+    <footer class="site-footer"><p id="app-version"></p></footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
