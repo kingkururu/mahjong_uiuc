@@ -6461,69 +6461,103 @@ html.pdf-export .player-table .sticky-column {
   font-size: 0.8rem;
 }
 
-.then-now-ends {
+.then-now-rows {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.8fr) auto minmax(110px, 1.6fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+
+/* A thin line above each stat row (every 4 cells), not above the header. */
+.then-now-rows > :nth-child(4n + 5),
+.then-now-rows > :nth-child(4n + 6),
+.then-now-rows > :nth-child(4n + 7),
+.then-now-rows > :nth-child(4n + 8) {
+  align-self: stretch;
   display: flex;
-  justify-content: space-between;
-  margin: 8px 0 0;
+  align-items: center;
+  min-height: 34px;
+  border-top: 1px solid var(--border);
+}
+
+.then-now-rows > .then-now-value {
+  justify-content: flex-end;
+}
+
+.then-now-col {
+  text-align: right;
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--muted);
 }
 
-.then-now-rows {
-  display: grid;
-}
-
-.then-now-row {
-  padding: 8px 0 30px;
-  border-top: 1px solid var(--border);
-}
-
-.then-now-row-head {
+.then-now-ends {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
+  margin: 0 6px;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .then-now-label {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 650;
+  line-height: 1.2;
 }
 
-.then-now-chip {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
+.then-now-value {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.then-now-value-now {
   font-weight: 800;
   color: var(--then-now-color);
-  background: color-mix(in srgb, var(--then-now-color) 15%, var(--surface));
+}
+
+.then-now-value-now.then-now-same {
+  color: var(--text);
 }
 
 .then-now-track {
   position: relative;
-  height: 6px;
-  margin: 12px 10px 0;
-  border-radius: 3px;
+  margin: 0 6px;
+}
+
+/* The gray rail, drawn behind the bar in the middle of the row. */
+.then-now-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 2px;
   background: color-mix(in srgb, var(--muted) 20%, var(--surface));
 }
 
 .then-now-span {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 2px;
   background: var(--then-now-color);
 }
 
-/* An arrowhead at the "now" end of the span. */
 .then-now-span::after {
   content: "";
   position: absolute;
   top: 50%;
   right: -2px;
   transform: translateY(-50%);
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-left-color: var(--then-now-color);
   border-right-width: 0;
 }
@@ -6534,7 +6568,7 @@ html.pdf-export .player-table .sticky-column {
   border-left-color: transparent;
   border-right-color: var(--then-now-color);
   border-left-width: 0;
-  border-right-width: 6px;
+  border-right-width: 5px;
 }
 
 .then-now-same .then-now-span::after {
@@ -6544,8 +6578,8 @@ html.pdf-export .player-table .sticky-column {
 .then-now-dot {
   position: absolute;
   top: 50%;
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   box-sizing: border-box;
@@ -6553,48 +6587,76 @@ html.pdf-export .player-table .sticky-column {
 
 .then-now-dot-then {
   background: var(--surface);
-  border: 3px solid var(--muted);
+  border: 2px solid var(--muted);
 }
 
 .then-now-dot-now {
   background: var(--text);
-  border: 3px solid var(--surface);
+  border: 2px solid var(--surface);
   box-shadow: 0 0 0 1px var(--text);
 }
 
-.then-now-value {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
+/* Then vs now, every semester: one column per semester, colored by change from the one before. */
+.then-now-seasons-scroll {
+  overflow-x: auto;
+  margin: 4px 0 6px;
+}
+
+.then-now-seasons {
+  display: grid;
+  grid-template-columns: minmax(72px, 1.1fr) repeat(var(--seasons), minmax(58px, 1fr));
+  align-items: center;
+  gap: 6px 4px;
+}
+
+.then-now-seasons .then-now-label {
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.then-now-seasons-head {
+  display: grid;
+  align-self: end;
+  text-align: right;
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 
-.then-now-dot-now .then-now-value {
-  font-weight: 800;
+.then-now-seasons-head strong {
+  font-size: 0.9rem;
   color: var(--text);
 }
 
-.then-now-value-start {
-  left: -4px;
-  transform: none;
+.then-now-seasons-cell {
+  padding: 4px 6px;
+  border-radius: 6px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
 }
 
-.then-now-value-end {
-  left: auto;
-  right: -4px;
-  transform: none;
+.then-now-seasons-cell.then-now-better,
+.then-now-seasons-cell.then-now-worse {
+  font-weight: 750;
+  color: var(--then-now-color);
+  background: color-mix(in srgb, var(--then-now-color) 13%, var(--surface));
 }
 
-/* Then's number above the track and now's below, so close values never overlap. */
-.then-now-dot-then .then-now-value {
-  top: auto;
-  bottom: 14px;
+.then-now-seasons-cell.then-now-same {
+  background: color-mix(in srgb, var(--muted) 12%, var(--surface));
 }
 
-.then-now-row .then-now-track {
-  margin-top: 26px;
+.then-now-seasons-cell.then-now-seasons-start {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  color: var(--text);
+}
+
+.then-now-start-tag {
+  justify-self: end;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
 }
